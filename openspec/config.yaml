@@ -1,0 +1,218 @@
+schema: spec-driven
+
+# Project context
+context: |
+  Product: Telegram Mini App for splitting and settling group expenses.
+
+  Domain:
+    - Users interact with the application through a Telegram Bot and Telegram Mini App.
+    - A Telegram group has one permanent expense ledger.
+    - Any group member can create an expense.
+    - Each expense has:
+      - creator
+      - payer
+      - amount
+      - currency (MVP: Iranian toman)
+      - participants who share the expense
+      - creation timestamp
+    - Expenses can be edited or deleted only by their creator.
+    - The payer does not necessarily have to be a participant.
+    - The expense amount is divided equally among all selected participants.
+    - The application calculates net balances between group members.
+    - The settlement algorithm should minimize the number of payments where practical.
+    - Example:
+      - A owes B 100
+      - B owes C 250
+      - Optimal settlement:
+        - A pays C 100
+        - B pays C 150
+    - Every expense and payment creation triggers a notification.
+    - If a member leaves the Telegram group, nothing happens to existing expenses or balances.
+    - MVP does not require historical group membership management.
+
+  Tech stack:
+    - TypeScript
+    - Node.js
+    - Telegram Bot API
+    - Telegram Mini Apps
+    - Server-rendered HTML rather than a separate SPA frontend
+    - Clean Architecture
+    - Domain-driven design principles where useful
+    - PostgreSQL
+    - Docker / Docker Compose
+    - Automated tests with high coverage
+    - CI/CD through GitHub Actions
+
+  Architecture:
+    - Prefer a modular monolith for the MVP.
+    - Keep domain logic independent from Telegram, HTTP, database, and infrastructure concerns.
+    - Use Clean Architecture layers:
+      - Domain
+      - Application / Use Cases
+      - Infrastructure
+      - Interface / Delivery
+    - Business rules must not depend on Telegram APIs or database implementations.
+    - Use dependency inversion for infrastructure services.
+    - Keep Telegram handlers/controllers thin.
+    - Use use cases for application behavior.
+    - Keep settlement calculation as a pure domain/application service that is deterministic and independently testable.
+
+  UI:
+    - The Telegram Mini App should be optimized for mobile use.
+    - Prefer server-rendered HTML with TypeScript over introducing a separate frontend application.
+    - UI should be simple, fast, and appropriate for Telegram users.
+    - Do not introduce unnecessary frontend frameworks unless a concrete requirement justifies them.
+
+  Money:
+    - MVP currency is Iranian toman.
+    - Monetary values must not use floating-point arithmetic.
+    - Store and calculate monetary values using integer-based representation.
+    - Rounding behavior must be explicitly defined whenever division cannot produce an exact integer result.
+    - Preserve deterministic calculations.
+
+  Expense rules:
+    - Expenses belong permanently to a Telegram group.
+    - Each expense has exactly one payer.
+    - Each expense has one or more participants.
+    - The expense amount is divided equally among participants.
+    - The payer may or may not be included in the participant list.
+    - Only the expense creator can edit or delete it.
+    - Deleting or editing an expense must recalculate affected balances.
+    - All balance calculations must be derived from the expense ledger rather than maintained as an independently mutable source of truth.
+
+  Settlement:
+    - Calculate each member's net balance from all expenses.
+    - Positive balance means the member should receive money.
+    - Negative balance means the member owes money.
+    - Generate a set of transfers from debtors to creditors.
+    - Prefer a minimal or near-minimal number of transactions.
+    - Settlement calculation must not modify the expense ledger.
+    - Settlement results should be reproducible for the same ledger state.
+
+  Notifications:
+    - Notify relevant group members after an expense is created.
+    - Notify relevant group members after a payment/settlement is created.
+    - Notification delivery should be isolated behind an abstraction so Telegram can be replaced or mocked in tests.
+    - Notification failure must not corrupt the underlying financial data.
+
+  Security:
+    - Trust Telegram WebApp authentication data only after server-side validation.
+    - Never trust user identity, group identity, or authorization information supplied solely by the client.
+    - Verify that users are authorized to perform group-scoped operations.
+    - Validate all monetary values and participant IDs on the server.
+    - Prevent users from modifying expenses they did not create.
+    - Never expose secrets or Telegram bot tokens to the client.
+
+  Testing:
+    - Favor unit tests for domain and application logic.
+    - Settlement calculations require comprehensive edge-case coverage.
+    - Test authorization rules explicitly.
+    - Test expense creation, editing, and deletion.
+    - Test equal splitting and rounding behavior.
+    - Test notification behavior through mocks/fakes.
+    - Add integration tests for persistence and important API flows.
+    - Keep tests deterministic and independent.
+    - Maintain high test coverage, with particular emphasis on business logic.
+
+  Engineering conventions:
+    - TypeScript strict mode.
+    - Prefer explicit types at domain boundaries.
+    - Avoid `any`.
+    - Use meaningful names rather than abbreviations.
+    - Keep functions and classes focused on one responsibility.
+    - Prefer composition over inheritance.
+    - Avoid premature abstractions.
+    - Do not introduce infrastructure dependencies into domain code.
+    - Validate input at system boundaries.
+    - Keep database queries out of domain entities and use cases where possible.
+    - Use transactions for operations that modify multiple related records.
+    - Use conventional commits.
+    - Keep changes small and focused.
+    - Every behavior change should include or update automated tests.
+
+  Development methodology:
+    - Use Spec-Driven Development.
+    - Start non-trivial changes with a proposal/specification.
+    - Explicitly define requirements, scenarios, acceptance criteria, and non-goals before implementation.
+    - Implementation should satisfy the approved specification rather than introducing undocumented behavior.
+    - Keep specifications synchronized with implemented behavior.
+    - Prefer incremental vertical slices over large speculative implementations.
+
+# Per-artifact rules
+rules:
+  proposal:
+    - Clearly describe the problem and proposed solution.
+    - Include goals and non-goals.
+    - Identify affected architectural layers.
+    - Do not introduce implementation details unless they affect an architectural decision.
+    - Keep the proposal focused on the requested change.
+    - Explicitly identify assumptions and unresolved questions.
+    - Consider Telegram-specific constraints where relevant.
+
+  specs:
+    - Use precise, testable requirements.
+    - Every requirement must describe observable system behavior.
+    - Include concrete scenarios for important behavior.
+    - Cover happy paths and important failure/edge cases.
+    - Do not encode implementation details unless they are required constraints.
+    - Explicitly define authorization behavior.
+    - Explicitly define monetary and rounding behavior when relevant.
+    - Keep domain terminology consistent with the project context.
+    - Requirements should be independently verifiable.
+
+  design:
+    - Follow Clean Architecture and dependency inversion.
+    - Keep domain logic framework-independent.
+    - Explain important architectural decisions and their trade-offs.
+    - Avoid unnecessary patterns and abstractions.
+    - Identify data consistency and transaction boundaries.
+    - Identify external integrations and their failure modes.
+    - Keep the MVP architecture simple enough for a small team.
+
+  tasks:
+    - Break work into small, independently executable tasks.
+    - Prefer vertical slices that can be tested end-to-end.
+    - Include automated tests as part of implementation tasks.
+    - Do not create separate tasks for trivial implementation details unless they improve execution clarity.
+    - Identify dependencies between tasks.
+    - Each task should have a clear completion criterion.
+    - Keep tasks small enough to review and implement safely.
+
+  implementation:
+    - Follow the approved specification and design.
+    - Do not add undocumented product behavior.
+    - Keep business logic in the appropriate Clean Architecture layer.
+    - Add or update tests for every behavior change.
+    - Preserve backward compatibility unless the specification explicitly allows a breaking change.
+    - Avoid unrelated refactoring.
+
+  verification:
+    - Verify all acceptance criteria from the specification.
+    - Run relevant unit and integration tests.
+    - Check authorization and security-sensitive flows.
+    - Check monetary calculations and settlement edge cases.
+    - Report failures explicitly rather than assuming success.
+    - Distinguish between tested behavior and behavior that could not be verified.
+
+# Per-operation guidance
+operations:
+  apply:
+    guidance:
+      - Read the approved proposal, specification, design, and tasks before implementing.
+      - Implement only the requested scope.
+      - Preserve Clean Architecture boundaries.
+      - Write tests alongside implementation rather than postponing testing.
+      - Prefer the smallest change that satisfies the specification.
+      - Do not silently change domain rules.
+      - If implementation reveals an ambiguity or contradiction in the specification, stop and surface it rather than inventing behavior.
+      - Run the narrowest relevant test suite after each logical implementation step.
+      - Before completion, run the full relevant test suite and summarize the result.
+
+  archive:
+    guidance:
+      - Archive only after the implementation has been reviewed and merged.
+      - Verify that the implemented behavior matches the approved specification.
+      - Ensure all relevant artifacts are complete and internally consistent.
+      - Summarize the implemented change and verification status before archiving.
+      - Do not archive incomplete or unverified work.
+      - Preserve important architectural or domain decisions in the final artifact history.
